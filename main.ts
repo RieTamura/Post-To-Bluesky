@@ -11,7 +11,7 @@ import { convertMarkdownForPost } from './src/markdown';
 import { DraftSaveConfirmModal } from './src/modals/draft-save-confirm-modal';
 import { DraftSelectModal } from './src/modals/draft-select-modal';
 import { PostModal } from './src/modals/post-modal';
-import { BlueskyPluginSettings, BlueskySettingTab, DEFAULT_SECRET_ID, DEFAULT_SETTINGS, StoredSettings } from './src/settings';
+import { BlueskyPluginSettings, BlueskySettingTab, DEFAULT_SECRET_ID, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, StoredSettings } from './src/settings';
 import { MAX_POST_LENGTH, countGraphemes, extractHashtags, stripHashtags, toYamlTag } from './src/text';
 
 export default class BlueskyPlugin extends Plugin {
@@ -21,7 +21,7 @@ export default class BlueskyPlugin extends Plugin {
 		getHandle: () => this.settings.handle,
 		getAppPassword: () => this.getAppPassword(),
 		hasSecretId: () => !!this.settings.passwordSecretId?.trim(),
-		getTimeoutMs: () => this.settings.networkTimeoutMs ?? 15000,
+		getTimeoutMs: () => this.settings.networkTimeoutMs ?? DEFAULT_TIMEOUT_MS,
 		getLocale: () => this.getLocale(),
 		notify: (message: string) => new Notice(message)
 	});

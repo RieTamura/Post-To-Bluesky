@@ -54,7 +54,7 @@ export class DraftSaveConfirmModal extends Modal {
 			.setCta()
 			.onClick(() => this.chooseAndClose('save'));
 		// 破棄だけ色を変えて区別する。setWarning() は非推奨で、代わりの setDestructive() は
-		// minAppVersion(1.8.7) には無いため、同じ見た目になるクラスを直接付ける
+		// 1.13.0 で追加されたAPIで minAppVersion(1.11.5) には無いため、同じ見た目になるクラスを直接付ける
 		const discardButton = new ButtonComponent(buttonsEl)
 			.setButtonText(locale.draftSaveConfirmDiscard)
 			.onClick(() => this.chooseAndClose('discard'));

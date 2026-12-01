@@ -35,10 +35,21 @@ export type StoredSettings = Partial<BlueskyPluginSettings> & { password?: strin
  */
 export const DEFAULT_SECRET_ID = 'bluesky-app-password';
 
+// 通信タイムアウト（ミリ秒）の既定値と許容範囲
+export const DEFAULT_TIMEOUT_MS = 15000;
+export const MIN_TIMEOUT_MS = 1000;
+export const MAX_TIMEOUT_MS = 60000;
+
+/** 入力値を整数に丸めて許容範囲に収める。数値にならなければ既定値に戻す */
+export function clampTimeoutMs(value: unknown): number {
+	const n = Number(value);
+	return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), MIN_TIMEOUT_MS), MAX_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
+}
+
 export const DEFAULT_SETTINGS: BlueskyPluginSettings = {
 	handle: '',
 	passwordSecretId: '',
-	networkTimeoutMs: 15000,
+	networkTimeoutMs: DEFAULT_TIMEOUT_MS,
 	defaultHashtags: '',
 	draftProperty: 'type',
 	draftValue: 'bluesky-draft',
@@ -145,7 +156,7 @@ export class BlueskySettingTab extends PluginSettingTab {
 			{
 				name: locale.timeoutLabel,
 				desc: locale.timeoutDesc,
-				control: { type: 'number', key: 'networkTimeoutMs', placeholder: locale.timeoutPlaceholder, defaultValue: 15000, min: 1000, max: 60000, step: 1 }
+				control: { type: 'number', key: 'networkTimeoutMs', placeholder: locale.timeoutPlaceholder, defaultValue: DEFAULT_TIMEOUT_MS, min: MIN_TIMEOUT_MS, max: MAX_TIMEOUT_MS, step: 1 }
 			},
 			{
 				name: locale.hashtagsLabel,
@@ -253,14 +264,13 @@ export class BlueskySettingTab extends PluginSettingTab {
 
 	setControlValue(key: string, value: unknown): Promise<void> {
 		if (key === 'networkTimeoutMs') {
-			const n = Number(value);
-			value = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1000), 60000) : 15000;
+			value = clampTimeoutMs(value);
 		}
 		(this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
 		// トグルの状態は依存する欄（保存先フォルダ・紐づけ先）の disabled 判定に
 		// 使われるため再評価させる
 		// refreshDomState() は 1.13.0 で追加されたAPI。この経路自体が宣言的レンダラ
-		// （1.13+）からしか呼ばれないが、minAppVersion が 1.8.7 なので明示的にガードする
+		// （1.13+）からしか呼ばれないが、minAppVersion が 1.11.5 なので明示的にガードする
 		if (requireApiVersion('1.13.0') && (key === 'postHistoryEnabled' || key === 'confirmDraftOnCancel')) this.refreshDomState();
 		return this.plugin.saveSettings();
 	}
@@ -296,11 +306,9 @@ export class BlueskySettingTab extends PluginSettingTab {
 			.setDesc(this.plugin.getLocale().timeoutDesc)
 			.addText(text => text
 				.setPlaceholder(this.plugin.getLocale().timeoutPlaceholder)
-				.setValue(String(this.plugin.settings.networkTimeoutMs ?? 15000))
+				.setValue(String(this.plugin.settings.networkTimeoutMs ?? DEFAULT_TIMEOUT_MS))
 				.onChange(async (value) => {
-					const n = Number(value);
-					const clamped = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 1000), 60000) : 15000;
-					this.plugin.settings.networkTimeoutMs = clamped;
+					this.plugin.settings.networkTimeoutMs = clampTimeoutMs(value);
 					await this.plugin.saveSettings();
 				}));
 
