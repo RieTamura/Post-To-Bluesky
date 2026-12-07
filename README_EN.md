@@ -386,8 +386,11 @@ The third post.
 - **Images and the link card are attached to the first post only.** The link card is built from a URL in the first post
 - Only **a line of three or more hyphens** splits the post. `***`, `___` and `---` inside a sentence do not,
   and neither does `---` inside a code block
-- Put a blank line before and after `---`. In Obsidian, `---` right below a line of text is shown as a heading
-  (as a separator for posts it works either way)
+- In the composer, `---` splits the post with or without blank lines around it. When the text is saved to a
+  draft note or a post history note, **a blank line is added before and after each `---`**, because in Obsidian
+  `---` right below a line of text is shown as a heading.
+  **When you write `---` in a draft note yourself, put a blank line before and after it. Without them, the line above stays shown as a heading even after posting.**
+  (The text of a draft note is yours, so the plugin does not rewrite it when you post)
 - Draft notes and post history notes keep the whole text, including the `---` lines, as one note.
   `url` holds the URL of the first post
 
