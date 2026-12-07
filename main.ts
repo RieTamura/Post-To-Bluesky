@@ -13,7 +13,7 @@ import { DraftSelectModal } from './src/modals/draft-select-modal';
 import { PostModal } from './src/modals/post-modal';
 import { BlueskyPluginSettings, BlueskySettingTab, DEFAULT_SECRET_ID, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, StoredSettings } from './src/settings';
 import { MAX_POST_LENGTH, countGraphemes, extractHashtags, stripHashtags, toYamlTag } from './src/text';
-import { splitThread } from './src/thread';
+import { normalizeThreadText, splitThread } from './src/thread';
 
 export default class BlueskyPlugin extends Plugin {
 	settings: BlueskyPluginSettings = DEFAULT_SETTINGS;
@@ -359,12 +359,14 @@ export default class BlueskyPlugin extends Plugin {
 			`${this.settings.draftProperty || DEFAULT_SETTINGS.draftProperty}: ${this.settings.draftValue || DEFAULT_SETTINGS.draftValue}`,
 			'---'
 		].join('\n');
-		const noteFile = await this.app.vault.create(path, `${frontmatter}\n${pending.text}\n`);
+		// `---` の区切りは前後に空行を入れて保存する（文のすぐ下の `---` は Obsidian で見出しになるため）
+		const text = normalizeThreadText(pending.text);
+		const noteFile = await this.app.vault.create(path, `${frontmatter}\n${text}\n`);
 		// 画像の取り込みはノートを作ってから行う（履歴ノートと同じ理由。
 		// getAvailablePathForAttachment() は起点ノートの場所から保存先を決める）
 		const embeds = await this.collectImageEmbeds(pending.images, noteFile.path);
 		if (embeds.length > 0) {
-			await this.app.vault.append(noteFile, `${pending.text ? '\n' : ''}${embeds.join('\n')}\n`);
+			await this.app.vault.append(noteFile, `${text ? '\n' : ''}${embeds.join('\n')}\n`);
 		}
 		return noteFile;
 	}
@@ -378,7 +380,7 @@ export default class BlueskyPlugin extends Plugin {
 		// ノートは既にあるので取り込み先も確定している。作成画面に残っている画像は
 		// 下書き由来のものも含めて書き直す（プレビューで外した画像はここで消える）
 		const embeds = await this.collectImageEmbeds(pending.images, file.path);
-		const body = [pending.text, embeds.join('\n')].filter((part) => part).join('\n\n');
+		const body = [normalizeThreadText(pending.text), embeds.join('\n')].filter((part) => part).join('\n\n');
 		await this.app.vault.process(file, (data) => {
 			const frontmatter = FRONTMATTER_BLOCK_REGEX.exec(data);
 			return `${frontmatter ? frontmatter[0] : ''}${body}\n`;
@@ -508,7 +510,9 @@ export default class BlueskyPlugin extends Plugin {
 		const withoutTags = tags.length > 0 ? stripHashtags(text, tags) : text;
 		// 履歴ノートはプラグインが作るノートなので、`@handle` をプロフィールリンクに整形してよい。
 		// 位置はタグを除いた後の本文で拾い直す（元の text の位置を使うとずれる）
-		const body = linkifyMentions(withoutTags);
+		// `---` の区切りは前後に空行を入れる（文のすぐ下の `---` は Obsidian で見出しになるため）。
+		// タグを除いたあとに整えるので、タグだけだった投稿が空の区切りとして残ることもない
+		const body = linkifyMentions(normalizeThreadText(withoutTags));
 		const linkTarget = this.resolveLinkTargetPath(this.settings.historyLinkTarget, now);
 		const frontmatter = [
 			'---',
