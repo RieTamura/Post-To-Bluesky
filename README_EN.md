@@ -388,7 +388,9 @@ The third post.
   and neither does `---` inside a code block
 - In the composer, `---` splits the post with or without blank lines around it. When the text is saved to a
   draft note or a post history note, **a blank line is added before and after each `---`**, because in Obsidian
-  `---` right below a line of text is shown as a heading. When you write a draft note yourself, add the blank lines too
+  `---` right below a line of text is shown as a heading.
+  **When you write `---` in a draft note yourself, put a blank line before and after it. Without them, the line above stays shown as a heading even after posting.**
+  (The text of a draft note is yours, so the plugin does not rewrite it when you post)
 - Draft notes and post history notes keep the whole text, including the `---` lines, as one note.
   `url` holds the URL of the first post
 
