@@ -12,6 +12,7 @@
 
 - Post to Bluesky from Obsidian
 - Mention people with `@handle` (custom-domain handles work too)
+- Post a thread by splitting the text with `---` lines
 - Write in Markdown — link syntax becomes a real link, other markers are stripped (off by default)
 - Post from draft notes in your vault
 - Keep unsent content as a draft note when you close the composer
@@ -27,6 +28,7 @@
 
 - ObsidianからBlueskyへ投稿
 - `@handle` でメンション（独自ドメインのハンドルにも対応）
+- `---` の行で区切ってスレッドとして投稿
 - Markdown記法で投稿文を書く（リンク記法は本物のリンクに、他の記号は除去。既定はオフ）
 - vault内の下書きノートから投稿
 - 投稿せずに閉じたとき、書きかけを下書きノートに残す
@@ -113,7 +115,7 @@ To post from a note, add `type: bluesky-draft` to its frontmatter and run **Post
 - ~~Obsidian Bases integration (save posts and hashtags) / Obsidian Bases対応（投稿文やハッシュタグを記録）~~ (v0.2.0)
 - ~~Mention support (`@handle` as a link) / メンション対応（`@handle` をリンクとして投稿）~~ (v0.7.0)
 - Base file generation for drafts and post history / 下書き・投稿履歴用のBaseファイル自動生成
-- Thread support / スレッド対応
+- ~~Thread support (split with `---`) / スレッド対応（`---` で区切る）~~ (v0.8.0)
 
 ---
 

@@ -1,18 +1,19 @@
 import { Notice, Plugin, getLanguage, normalizePath, TFile } from 'obsidian';
-import type { BlueskyPostRecord, Embed, PostResult } from './src/bluesky';
+import type { BlueskyPostRecord, Embed, ReplyRef, StrongRef, ThreadResult } from './src/bluesky';
 import { BlueskyClient, LoginFailedError, isTimeoutError } from './src/bluesky-client';
 import { detectFacets } from './src/facets';
 import { findMentionCandidates, linkifyMentions } from './src/mentions';
 import { FRONTMATTER_BLOCK_REGEX, POSTED_CHECKBOX_PROPERTY, POSTED_FRONTMATTER_VALUE, addFrontmatterLink, buildFrontmatterWikiLink, expandDateTemplate, findNoteByPath, frontmatterMatchesValue, hasTemplatePlaceholder, stripMarkdownExtension, toYamlLink } from './src/frontmatter';
 import { LocaleStrings, getLocaleByObsidianLanguage } from './src/i18n';
 import { PendingDraft, SelectedImage, buildEmbedWikiLink, importImageToVault } from './src/images';
-import type { ConvertedMarkdown, MarkdownLink } from './src/markdown';
+import type { ConvertedMarkdown } from './src/markdown';
 import { convertMarkdownForPost } from './src/markdown';
 import { DraftSaveConfirmModal } from './src/modals/draft-save-confirm-modal';
 import { DraftSelectModal } from './src/modals/draft-select-modal';
 import { PostModal } from './src/modals/post-modal';
 import { BlueskyPluginSettings, BlueskySettingTab, DEFAULT_SECRET_ID, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, StoredSettings } from './src/settings';
 import { MAX_POST_LENGTH, countGraphemes, extractHashtags, stripHashtags, toYamlTag } from './src/text';
+import { splitThread } from './src/thread';
 
 export default class BlueskyPlugin extends Plugin {
 	settings: BlueskyPluginSettings = DEFAULT_SETTINGS;
@@ -186,40 +187,93 @@ export default class BlueskyPlugin extends Plugin {
 		return convertMarkdownForPost(raw);
 	}
 
-	async postToBluesky(text: string, embed?: Embed, markdownLinks: MarkdownLink[] = []): Promise<PostResult> {
-		if (!text.trim() && (!embed || embed.$type !== 'app.bsky.embed.images')) {
-			new Notice(this.getLocale().postContentEmpty);
-			return { success: false };
+	/**
+	 * 本文を `---` で区切った投稿ごとに、投稿される文字数を数える。
+	 * 作成画面のカウンターと下書き一覧のバッジが同じ基準で数えるよう、ここにまとめる
+	 */
+	countThreadPosts(raw: string): number[] {
+		return splitThread(raw).map((part) => countGraphemes(this.buildPostText(part).text));
+	}
+
+	/**
+	 * 1件以上の投稿を、上から順に返信としてつなげて投稿する（1件ならふつうの投稿）。
+	 *
+	 * - 文字数は送る前に全件を確かめる。途中の1件が長すぎて、前半だけ公開されるのを防ぐため
+	 * - embed（画像・リンクカード）は1件目にだけ付ける
+	 * - replyTo を渡すと、1件目もその投稿への返信になる（途中で失敗したスレッドの続きを送るとき）
+	 * - 途中で失敗したら、そこで止めて posted に投稿できた件数を返す。
+	 *   公開済みの投稿は取り消さない（消すと、既に付いた反応まで消えてしまうため）
+	 *
+	 * @param posts 投稿ごとの本文（Markdown 変換後）とリンク範囲
+	 */
+	async postThread(posts: ConvertedMarkdown[], embed?: Embed, replyTo?: ReplyRef): Promise<ThreadResult> {
+		const locale = this.getLocale();
+		const hasImages = embed?.$type === 'app.bsky.embed.images';
+		if (posts.length === 0 || (posts.length === 1 && !posts[0].text.trim() && !hasImages)) {
+			new Notice(locale.postContentEmpty);
+			return { posted: 0 };
 		}
-		if (countGraphemes(text) > MAX_POST_LENGTH) {
-			new Notice(this.getLocale().postTooLong);
-			return { success: false };
+		const tooLong = posts.findIndex((post) => countGraphemes(post.text) > MAX_POST_LENGTH);
+		if (tooLong !== -1) {
+			new Notice(posts.length > 1 ? locale.threadPostTooLong.replace('{index}', String(tooLong + 1)) : locale.postTooLong);
+			return { posted: 0 };
 		}
-		const record: BlueskyPostRecord = {
-			text,
-			createdAt: new Date().toISOString(),
-			$type: 'app.bsky.feed.post'
-		};
-		if (embed) record.embed = embed;
+
+		const result: ThreadResult = { posted: 0 };
 		try {
-			// メンションは投稿するテキスト（Markdown 変換後）から拾う。facet の位置はこのテキストが基準
-			const handles = findMentionCandidates(text).map((candidate) => candidate.handle);
-			const mentionDids = handles.length > 0 ? await this.client.resolveHandles(handles) : undefined;
-			const facets = detectFacets(text, markdownLinks, mentionDids);
-			if (facets) record.facets = facets;
-			const createdUri = await this.client.createPost(record);
-			new Notice(this.getLocale().postSuccess);
-			return { success: true, postUrl: this.buildPostUrl(createdUri) };
+			for (const [index, post] of posts.entries()) {
+				const record: BlueskyPostRecord = {
+					text: post.text,
+					createdAt: new Date().toISOString(),
+					$type: 'app.bsky.feed.post'
+				};
+				if (index === 0 && embed) record.embed = embed;
+				// 1件目は replyTo（続きのときだけ）に、2件目以降は直前の投稿に返信する。
+				// root はスレッド全体の1件目のまま変えない
+				const parent = result.last ?? replyTo?.parent;
+				const root = replyTo?.root ?? result.root;
+				if (parent && root) record.reply = { root, parent };
+				// メンションは投稿するテキスト（Markdown 変換後）から拾う。facet の位置はこのテキストが基準
+				const handles = findMentionCandidates(post.text).map((candidate) => candidate.handle);
+				const mentionDids = handles.length > 0 ? await this.client.resolveHandles(handles) : undefined;
+				const facets = detectFacets(post.text, post.links, mentionDids);
+				if (facets) record.facets = facets;
+				const created = await this.client.createPost(record);
+				result.posted++;
+				if (!created?.uri || !created.cid) {
+					// 返信先に使う cid が無いと続きをつなげられない。1件だけの投稿なら問題ない
+					if (index < posts.length - 1) throw new Error('No post reference returned');
+					break;
+				}
+				const ref: StrongRef = { uri: created.uri, cid: created.cid };
+				if (index === 0) {
+					result.postUrl = this.buildPostUrl(created.uri);
+					result.root = replyTo?.root ?? ref;
+				}
+				result.last = ref;
+			}
 		} catch (error) {
-			// ログインできなかった理由はログイン処理が通知済み
-			if (error instanceof LoginFailedError) return { success: false };
+			this.notifyPostError(error, result.posted, posts.length);
+			return result;
+		}
+		new Notice(posts.length > 1 ? locale.threadPostSuccess.replace('{count}', String(posts.length)) : locale.postSuccess);
+		return result;
+	}
+
+	/** 投稿に失敗した理由を通知する。スレッドの途中なら、どこまで投稿できたかも伝える */
+	private notifyPostError(error: unknown, posted: number, total: number): void {
+		const locale = this.getLocale();
+		// ログインできなかった理由はログイン処理が通知済み
+		if (!(error instanceof LoginFailedError)) {
 			if (isTimeoutError(error)) {
-				new Notice(this.getLocale().postTimeout);
+				new Notice(locale.postTimeout);
 			} else {
 				const message = error instanceof Error ? error.message : String(error);
-				new Notice(`${this.getLocale().postFailed}: ${message}`);
+				new Notice(`${locale.postFailed}: ${message}`);
 			}
-			return { success: false };
+		}
+		if (posted > 0) {
+			new Notice(locale.threadPartiallyPosted.replace('{posted}', String(posted)).replace('{total}', String(total)), 10000);
 		}
 	}
 

@@ -102,6 +102,15 @@ export type LocaleStrings = {
 	draftNoteCreated: string;
 	draftNoteUpdated: string;
 	draftNoteSaveFailed: string;
+	/** `{count}` に件数が入る */
+	threadCount: string;
+	/** `{index}` に何件目かが入る */
+	threadPostTooLong: string;
+	/** `{count}` に件数が入る */
+	threadPostSuccess: string;
+	/** `{posted}` に投稿できた件数、`{total}` に全体の件数が入る */
+	threadPartiallyPosted: string;
+	threadContinuation: string;
 };
 
 export function getLocaleByObsidianLanguage(lang: string): LocaleStrings {
@@ -214,7 +223,12 @@ export function getLocaleByObsidianLanguage(lang: string): LocaleStrings {
 			draftSaveConfirmResume: '編集に戻る',
 			draftNoteCreated: '下書きノートを作成しました',
 			draftNoteUpdated: '下書きノートを更新しました',
-			draftNoteSaveFailed: '下書きノートの保存に失敗しました'
+			draftNoteSaveFailed: '下書きノートの保存に失敗しました',
+			threadCount: 'スレッド{count}件',
+			threadPostTooLong: '{index}件目が長すぎます。',
+			threadPostSuccess: 'スレッドを投稿しました（{count}件）',
+			threadPartiallyPosted: '{total}件中{posted}件まで投稿しました。残りは作成画面に残しています。もう一度投稿すると続きとしてつながります',
+			threadContinuation: 'スレッドの続きとして投稿します'
 		};
 	}
 	// Default to English
@@ -325,6 +339,11 @@ export function getLocaleByObsidianLanguage(lang: string): LocaleStrings {
 		draftSaveConfirmResume: 'Keep editing',
 		draftNoteCreated: 'Draft note created',
 		draftNoteUpdated: 'Draft note updated',
-		draftNoteSaveFailed: 'Failed to save the draft note'
+		draftNoteSaveFailed: 'Failed to save the draft note',
+		threadCount: 'Thread of {count}',
+		threadPostTooLong: 'Post {index} is too long.',
+		threadPostSuccess: 'Thread posted ({count} posts)',
+		threadPartiallyPosted: 'Posted {posted} of {total}. The rest is still in the composer; post again to continue the thread',
+		threadContinuation: 'Posting as a continuation of the thread'
 	};
 }
