@@ -7,7 +7,8 @@ import { readFenceMarker } from './markdown';
  * 区切りが線として見え、そのまま読めるため。`***` や `___` は区切りにしない
  * （書き方を1つに絞って、意図せず分かれる事故を減らす）。
  */
-export const THREAD_SEPARATOR_REGEX = /^[ \t]{0,3}-{3,}[ \t]*$/;
+// 末尾の \r は、Windows の改行（CRLF）で保存された下書きノートでも区切れるようにするため
+export const THREAD_SEPARATOR_REGEX = /^[ \t]{0,3}-{3,}[ \t]*\r?$/;
 
 /** 分けた投稿をもう一度1つの本文に戻すときの区切り。前後に空行を置いて読みやすくする */
 export const THREAD_JOINER = '\n\n---\n\n';

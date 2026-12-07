@@ -656,6 +656,13 @@ export class PostModal extends Modal {
 	 */
 	private async keepRestOfThread(parts: string[], posted: number, postUrl: string | undefined, continuation: ReplyRef | null): Promise<void> {
 		await this.plugin.recordPostResult(joinThread(parts.slice(0, posted)), postUrl, this.sourceFile, this.selectedImages);
+		const rest = joinThread(parts.slice(posted));
+		if (this.plugin.activeModal !== this) {
+			// 投稿中に作成画面が閉じられていた場合、残りを戻す先が無い。
+			// 黙って捨てないよう、新しい下書きとして残すか尋ねる（続き先は引き継げない）
+			this.plugin.promptDraftSave({ text: rest, images: [], sourceFile: null });
+			return;
+		}
 		this.sourceFile = null;
 		this.isUnsaved = true;
 		this.threadContinuation = continuation;
@@ -665,7 +672,7 @@ export class PostModal extends Modal {
 		this.linkPreviewData = null;
 		this.pendingLinkPreviewUrl = null;
 		this.linkPreviewContainer.empty();
-		this.textArea.value = joinThread(parts.slice(posted));
+		this.textArea.value = rest;
 		this.debounceUpdatePreviews();
 	}
 

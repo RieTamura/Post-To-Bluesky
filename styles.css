@@ -181,6 +181,12 @@ input.bluesky-hidden,
   font-weight: bold;
 }
 
+/* Thread: many per-post counts may not fit on one line on mobile, so let them wrap */
+.bluesky-char-count:has(.bluesky-thread-count-label) {
+  white-space: normal;
+  text-align: right;
+}
+
 /* Thread: "Thread of 3" label before the per-post counts */
 .bluesky-thread-count-label {
   margin-right: 6px;
