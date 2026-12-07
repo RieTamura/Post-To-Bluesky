@@ -248,8 +248,8 @@ export class BlueskyClient {
 		}
 	}
 
-	/** 投稿レコードを作り、作成された投稿の at:// URI を返す */
-	async createPost(record: BlueskyPostRecord): Promise<string | undefined> {
+	/** 投稿レコードを作り、作成された投稿の at:// URI と cid を返す（スレッドの返信先に使う） */
+	async createPost(record: BlueskyPostRecord): Promise<CreateRecordResponse | undefined> {
 		const response = await this.authedRequest(({ did, accessJwt }) => ({
 			url: `${XRPC_BASE}/com.atproto.repo.createRecord`,
 			method: 'POST',
@@ -263,6 +263,6 @@ export class BlueskyClient {
 				record
 			})
 		}));
-		return (response.json as CreateRecordResponse | undefined)?.uri;
+		return response.json as CreateRecordResponse | undefined;
 	}
 }

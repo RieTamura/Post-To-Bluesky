@@ -1,11 +1,12 @@
 import { Notice, App, Modal, ButtonComponent, requestUrl, setIcon, Menu, Platform, TFile } from 'obsidian';
 import type { Modifier } from 'obsidian';
 import type BlueskyPlugin from '../../main';
-import { Embed, Image, LinkPreviewData } from '../bluesky';
+import { Embed, Image, LinkPreviewData, ReplyRef } from '../bluesky';
 import { MAX_IMAGES, PendingDraft, SelectedImage, getVaultImages, mimeTypeForExtension, prepareImageForUpload, selectedImageKey } from '../images';
 import { parseUrlSafe } from '../markdown';
 import { VaultImageSuggestModal } from './vault-image-suggest-modal';
-import { EMOJI_LIST, MAX_POST_LENGTH, countGraphemes, findFirstUrl } from '../text';
+import { EMOJI_LIST, MAX_POST_LENGTH, findFirstUrl } from '../text';
+import { joinThread, splitThread } from '../thread';
 
 export class PostModal extends Modal {
 	plugin: BlueskyPlugin;
@@ -36,6 +37,12 @@ export class PostModal extends Modal {
 	 * この内容はまだどこにも保存されていないので、閉じるときは必ず確認を出す。
 	 */
 	private isUnsaved = false;
+	/**
+	 * スレッドの途中で投稿が失敗したときの続き先。設定されている間は、
+	 * 次の投稿の1件目をこの投稿への返信にして、スレッドをつなげ直す
+	 */
+	private threadContinuation: ReplyRef | null = null;
+	private continuationEl: HTMLElement | null = null;
 
 	constructor(
 		app: App,
@@ -137,6 +144,12 @@ export class PostModal extends Modal {
 			.setButtonText(this.plugin.getLocale().post)
 			.setCta()
 			.onClick(() => this.handlePost());
+
+		// スレッドの続きを送るときだけ表示する
+		this.continuationEl = contentEl.createDiv({
+			cls: 'bluesky-thread-continuation bluesky-hidden',
+			text: this.plugin.getLocale().threadContinuation
+		});
 
 		const mainEl = contentEl.createDiv({ cls: 'bluesky-modal-main' });
 		if (this.plugin.client.avatar) {
@@ -441,11 +454,27 @@ export class PostModal extends Modal {
 	}
 
 	updateCharCount() {
-		// Markdown変換が有効なときは記号が落ちて短くなるので、実際に投稿する側で数える
-		const charCount = countGraphemes(this.plugin.buildPostText(this.textArea.value).text);
-		this.charCountEl.textContent = `${charCount}/${MAX_POST_LENGTH}`;
-		const isOverLimit = charCount > MAX_POST_LENGTH;
-		this.charCountEl.toggleClass('bluesky-over-limit', isOverLimit);
+		// Markdown変換が有効なときは記号が落ちて短くなるので、実際に投稿する側で数える。
+		// `---` で区切ったスレッドは投稿ごとに数え、どれか1件でも超えていれば投稿できない
+		const counts = this.plugin.countThreadPosts(this.textArea.value);
+		const isOverLimit = counts.some((count) => count > MAX_POST_LENGTH);
+		this.charCountEl.empty();
+		if (counts.length <= 1) {
+			this.charCountEl.setText(`${counts[0] ?? 0}/${MAX_POST_LENGTH}`);
+		} else {
+			// 例: 「スレッド3件  120 · 280 · 45 /300」。超えた件だけ赤くする
+			this.charCountEl.createSpan({
+				cls: 'bluesky-thread-count-label',
+				text: this.plugin.getLocale().threadCount.replace('{count}', String(counts.length))
+			});
+			counts.forEach((count, index) => {
+				if (index > 0) this.charCountEl.appendText(' · ');
+				const countEl = this.charCountEl.createSpan({ text: String(count) });
+				countEl.toggleClass('bluesky-over-limit', count > MAX_POST_LENGTH);
+			});
+			this.charCountEl.appendText(` /${MAX_POST_LENGTH}`);
+		}
+		this.charCountEl.toggleClass('bluesky-over-limit', isOverLimit && counts.length <= 1);
 		this.postButton.setDisabled(isOverLimit);
 	}
 
@@ -484,7 +513,8 @@ export class PostModal extends Modal {
 	 * 書かれているほうを使う（変換なしのときと同じ「最初のURL」という基準を保つ）。
 	 */
 	private detectPreviewUrl(): string | null {
-		const prepared = this.plugin.buildPostText(this.textArea.value);
+		// スレッドではリンクカードを1件目にだけ付けるので、1件目の本文から探す
+		const prepared = this.plugin.buildPostText(splitThread(this.textArea.value)[0] ?? '');
 		const bare = findFirstUrl(prepared.text);
 		const markdownLink = prepared.links[0];
 		if (bare && markdownLink) return bare.index < markdownLink.start ? bare.url : markdownLink.uri;
@@ -539,8 +569,12 @@ export class PostModal extends Modal {
 			new Notice(this.plugin.getLocale().postContentEmpty);
 			return;
 		}
-		// ノートには入力したままの Markdown を残す。投稿には変換後のテキストを送る
-		const prepared = this.plugin.buildPostText(raw);
+		// ノートには入力したままの Markdown を残す。投稿には変換後のテキストを送る。
+		// `---` の行で区切って、投稿ごとに変換する（画像だけの投稿は本文が空の1件にする）
+		const parts = splitThread(raw);
+		const posts = parts.length > 0
+			? parts.map((part) => this.plugin.buildPostText(part))
+			: [{ text: '', links: [] }];
 		this.isPosting = true;
 		this.postButton.setButtonText(this.plugin.getLocale().posting).setDisabled(true);
 		try {
@@ -593,17 +627,53 @@ export class PostModal extends Modal {
 			};
 		}
 
-			const result = await this.plugin.postToBluesky(prepared.text, embed, prepared.links);
-			if (result.success) {
+			const result = await this.plugin.postThread(posts, embed, this.threadContinuation ?? undefined);
+			if (result.posted >= posts.length) {
 				await this.plugin.recordPostResult(raw, result.postUrl, this.sourceFile, this.selectedImages);
 				this.isPosted = true;
 				this.close();
-			} else if (this.plugin.activeModal === this) {
-				this.postButton.setButtonText(this.plugin.getLocale().post).setDisabled(false);
+				return;
+			}
+			if (result.posted > 0) {
+				await this.keepRestOfThread(parts, result.posted, result.postUrl, result.root && result.last ? { root: result.root, parent: result.last } : null);
+			}
+			if (this.plugin.activeModal === this) {
+				this.postButton.setButtonText(this.plugin.getLocale().post);
+				this.updateCharCount();
 			}
 		} finally {
 			this.isPosting = false;
 		}
+	}
+
+	/**
+	 * スレッドが途中で止まったとき、投稿できた分を記録し、残りを作成画面に残す。
+	 *
+	 * 投稿済みの分は、その場で下書き・履歴ノートに記録する（作成画面を閉じても失われないように）。
+	 * 残りは「続き」として扱い、次に投稿すると最後に投稿できた投稿への返信になる。
+	 * 画像とリンクカードは1件目と一緒に投稿済みなので外す。
+	 * 元の下書きノートは投稿済みになるので、ここから先の書きかけは新しい下書きとして扱う。
+	 */
+	private async keepRestOfThread(parts: string[], posted: number, postUrl: string | undefined, continuation: ReplyRef | null): Promise<void> {
+		await this.plugin.recordPostResult(joinThread(parts.slice(0, posted)), postUrl, this.sourceFile, this.selectedImages);
+		const rest = joinThread(parts.slice(posted));
+		if (this.plugin.activeModal !== this) {
+			// 投稿中に作成画面が閉じられていた場合、残りを戻す先が無い。
+			// 黙って捨てないよう、新しい下書きとして残すか尋ねる（続き先は引き継げない）
+			this.plugin.promptDraftSave({ text: rest, images: [], sourceFile: null });
+			return;
+		}
+		this.sourceFile = null;
+		this.isUnsaved = true;
+		this.threadContinuation = continuation;
+		this.continuationEl?.toggleClass('bluesky-hidden', !continuation);
+		this.selectedImages = [];
+		this.updateImagePreviews();
+		this.linkPreviewData = null;
+		this.pendingLinkPreviewUrl = null;
+		this.linkPreviewContainer.empty();
+		this.textArea.value = rest;
+		this.debounceUpdatePreviews();
 	}
 
 		onClose() {

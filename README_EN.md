@@ -10,6 +10,7 @@ This plugin lets you post from Obsidian to Bluesky. Open the post modal to compo
 
 - **Create Post**: Open the post modal to compose freely and send to Bluesky
 - **Mentions**: `@handle` in the text is posted as a link to that profile (custom-domain handles work too)
+- **Threads**: split the text with `---` lines and it is posted as a thread of connected posts
 
 ### ✍️ Write in Markdown (off by default)
 
@@ -363,6 +364,46 @@ notified. There is nothing to set up, and it works whether Markdown conversion i
 - Posting from a draft note does not rewrite the draft. In post history notes, `@handle` becomes a
   link to the profile (see 2-2)
 
+### 2-7. Posting a Thread
+
+Write a line containing only `---` and the post is split there. The parts are posted **in order, each
+as a reply to the one before**, as a thread. There is nothing to set up, and draft notes work the same way.
+
+```text
+The first post.
+
+---
+
+The second post.
+
+---
+
+The third post.
+```
+
+- The 300-character limit applies **to each post**. The counter shows every post, such as
+  "Thread of 3  120 · 280 · 45 /300", and turns the ones over the limit red. If any one is over, you cannot post
+- **Images and the link card are attached to the first post only.** The link card is built from a URL in the first post
+- Only **a line of three or more hyphens** splits the post. `***`, `___` and `---` inside a sentence do not,
+  and neither does `---` inside a code block
+- Put a blank line before and after `---`. In Obsidian, `---` right below a line of text is shown as a heading
+  (as a separator for posts it works either way)
+- Draft notes and post history notes keep the whole text, including the `---` lines, as one note.
+  `url` holds the URL of the first post
+
+#### When posting stops partway
+
+If, say, the connection drops while posting the second of three posts, only the first one is published. Then:
+
+- The first post is recorded right away, in the draft note (marked as posted) or a history note
+- The posts not yet sent stay in the composer, with "Posting as a continuation of the thread" shown at the top
+- Press "Post" again and they are posted **as replies to the first post**, continuing the thread
+- If you close the composer instead, you can save the rest as a new draft note.
+  Posting that draft later starts **a new thread**
+
+> **Change on update**: before, a `---` line was removed when Markdown conversion was on and posted as is when it was off.
+> From v0.8.0 it splits the post.
+
 ### 3. Editing a Post
 
 - Edit text freely
@@ -531,6 +572,7 @@ Post-To-Bluesky/
 │   ├── mentions.ts         # Finding @handle and linking it in history notes
 │   ├── markdown.ts         # Markdown to post text
 │   ├── text.ts             # URL and hashtag detection, character count
+│   ├── thread.ts           # Splitting the text into a thread at `---` lines
 │   ├── frontmatter.ts      # Frontmatter, date variables, wikilinks
 │   ├── images.ts           # Image checks, import and resizing
 │   ├── i18n.ts             # Japanese and English strings
@@ -569,7 +611,8 @@ Released under the 0BSD license.
 - Animated GIFs are posted as a still first frame (they are re-encoded before upload)
 - SVG cannot be attached — it is not decodable as an image, so it never appears in the picker
 - Images cannot be added by drag & drop or paste; use the button or the command
-- 300 characters per post (an error is shown before sending if exceeded)
+- 300 characters per post (an error is shown before sending if exceeded). In a thread, 300 characters for each post
+- In a thread, images and the link card can only go on the first post. A thread cannot be started as a continuation of an earlier post
 - Rate limit errors are retried automatically up to twice; after that you get a notice and can resend after waiting
 - Only an `@handle` at the start of a line, after a space or after `(` becomes a mention. The
   full-width `＠` is not supported, and neither are internationalized domains written in non-ASCII

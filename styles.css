@@ -148,7 +148,8 @@
 }
 
 .bluesky-emoji-picker-container.bluesky-hidden,
-input.bluesky-hidden {
+input.bluesky-hidden,
+.bluesky-thread-continuation.bluesky-hidden {
   display: none;
 }
 
@@ -174,9 +175,28 @@ input.bluesky-hidden {
   white-space: nowrap;
 }
 
-.bluesky-char-count.bluesky-over-limit {
+.bluesky-char-count.bluesky-over-limit,
+.bluesky-char-count .bluesky-over-limit {
   color: var(--text-error);
   font-weight: bold;
+}
+
+/* Thread: many per-post counts may not fit on one line on mobile, so let them wrap */
+.bluesky-char-count:has(.bluesky-thread-count-label) {
+  white-space: normal;
+  text-align: right;
+}
+
+/* Thread: "Thread of 3" label before the per-post counts */
+.bluesky-thread-count-label {
+  margin-right: 6px;
+}
+
+/* Shown above the text area while posting the rest of a thread that stopped midway */
+.bluesky-thread-continuation {
+  font-size: 12px;
+  color: var(--text-accent);
+  padding: 4px 0;
 }
 
 /* Hotkey help styles */
@@ -368,6 +388,13 @@ input.bluesky-hidden {
 .bluesky-draft-images-icon .svg-icon {
   width: 14px;
   height: 14px;
+}
+
+.bluesky-draft-thread {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .bluesky-draft-count {

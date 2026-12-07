@@ -3,7 +3,7 @@ import type BlueskyPlugin from '../../main';
 import { FRONTMATTER_BLOCK_REGEX, POSTED_CHECKBOX_PROPERTY, frontmatterMatchesValue } from '../frontmatter';
 import { MAX_IMAGES, isImageFile } from '../images';
 import { DEFAULT_SETTINGS } from '../settings';
-import { MAX_POST_LENGTH, countGraphemes } from '../text';
+import { MAX_POST_LENGTH } from '../text';
 
 /** 下書きノートを投稿本文と添付画像に分けた結果 */
 export type DraftContent = { body: string; images: TFile[] };
@@ -78,8 +78,10 @@ export class DraftSelectModal extends Modal {
 	}
 
 	renderDraftItem(listEl: HTMLElement, file: TFile, draft: DraftContent): void {
-		// 作成画面のカウンターと同じ基準で数える（Markdown変換が有効なら記号は落ちる）
-		const count = countGraphemes(this.plugin.buildPostText(draft.body).text);
+		// 作成画面のカウンターと同じ基準で数える（Markdown変換が有効なら記号は落ちる）。
+		// `---` で区切ったスレッドは、いちばん長い1件の文字数を出す
+		const counts = this.plugin.countThreadPosts(draft.body);
+		const count = Math.max(0, ...counts);
 		const itemEl = listEl.createDiv({ cls: 'bluesky-draft-item', attr: { role: 'button', tabindex: '0' } });
 		setIcon(itemEl.createSpan({ cls: 'bluesky-draft-icon' }), 'file-text');
 		itemEl.createSpan({ cls: 'bluesky-draft-name', text: file.basename });
@@ -88,6 +90,12 @@ export class DraftSelectModal extends Modal {
 			const imageEl = itemEl.createSpan({ cls: 'bluesky-draft-images' });
 			setIcon(imageEl.createSpan({ cls: 'bluesky-draft-images-icon' }), 'image-file');
 			imageEl.createSpan({ text: String(draft.images.length) });
+		}
+		if (counts.length > 1) {
+			itemEl.createSpan({
+				cls: 'bluesky-draft-thread',
+				text: this.plugin.getLocale().threadCount.replace('{count}', String(counts.length))
+			});
 		}
 		const countEl = itemEl.createSpan({ cls: 'bluesky-draft-count', text: `${count}/${MAX_POST_LENGTH}` });
 		countEl.toggleClass('bluesky-over-limit', count > MAX_POST_LENGTH);
