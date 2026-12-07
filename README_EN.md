@@ -628,6 +628,11 @@ Released under the 0BSD license.
 
 ## Changelog
 
+### v0.8.1
+
+- Re-released because the 0.8.0 release was published without the plugin files (main.js and others). Features are the same as 0.8.0
+- The thread character counter no longer uses `:has()` in its CSS (the community plugin check warned about it). It looks the same
+
 ### v0.8.0
 
 - **Threads.** Split the text with lines containing only `---` and it is posted as a thread, each post a reply to the one before
