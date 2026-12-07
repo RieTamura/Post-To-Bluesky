@@ -475,6 +475,8 @@ export class PostModal extends Modal {
 			this.charCountEl.appendText(` /${MAX_POST_LENGTH}`);
 		}
 		this.charCountEl.toggleClass('bluesky-over-limit', isOverLimit && counts.length <= 1);
+		// 件数が多いと1行に収まらないので折り返す（:has() はコミュニティプラグインの CSS チェックで警告になるため使わない）
+		this.charCountEl.toggleClass('bluesky-thread-count', counts.length > 1);
 		this.postButton.setDisabled(isOverLimit);
 	}
 

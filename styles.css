@@ -182,7 +182,7 @@ input.bluesky-hidden,
 }
 
 /* Thread: many per-post counts may not fit on one line on mobile, so let them wrap */
-.bluesky-char-count:has(.bluesky-thread-count-label) {
+.bluesky-char-count.bluesky-thread-count {
   white-space: normal;
   text-align: right;
 }
