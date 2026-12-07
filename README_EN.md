@@ -628,6 +628,15 @@ Released under the 0BSD license.
 
 ## Changelog
 
+### v0.8.0
+
+- **Threads.** Split the text with lines containing only `---` and it is posted as a thread, each post a reply to the one before
+  - The 300-character limit applies to each post. The counter shows every post, and nothing is sent if any one is over
+  - Images and the link card go on the first post only
+  - If posting stops partway, the rest stays in the composer, and posting again continues the thread
+  - Draft and history notes keep the thread as one note, with a blank line before and after each `---`
+- **Behaviour change:** before, a `---` line was removed when Markdown conversion was on and posted as is when it was off
+
 ### v0.7.0
 
 - **Mentions.** `@handle` in the text becomes a link to that profile on Bluesky
