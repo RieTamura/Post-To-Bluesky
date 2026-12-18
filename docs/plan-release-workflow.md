@@ -69,7 +69,7 @@
 tag push（例: 0.1.6）
   │
   ├─ 1. checkout
-  ├─ 2. setup-node (Node 20) + npm ci
+  ├─ 2. setup-node (Node 24) + npm ci
   ├─ 3. タグ名と manifest.json の version の一致チェック（不一致なら fail）
   ├─ 4. npm run build（tsc 型チェック + esbuild production ビルド）
   ├─ 5. actions/attest-build-provenance@v2 で main.js / manifest.json / styles.css に attestation 付与
