@@ -416,10 +416,7 @@ export class PostModal extends Modal {
 		this.selectedImages.forEach((image) => {
 			const previewEl = this.imagePreviewContainer.createDiv({ cls: 'bluesky-image-preview' });
 			const img = previewEl.createEl('img', { attr: { alt: image.name || 'image' } });
-			// vault 内の画像は resource path をそのまま使えるので blob URL の解放が要らない
-			img.src = image.vaultFile
-				? this.app.vault.getResourcePath(image.vaultFile)
-				: URL.createObjectURL(image.deviceFile as File);
+			void this.showPreview(img, image);
 			const removeBtn = previewEl.createDiv({ cls: 'bluesky-remove-image-btn' });
 			setIcon(removeBtn, 'x');
 			removeBtn.onclick = () => {
@@ -434,7 +431,23 @@ export class PostModal extends Modal {
 		});
 	}
 
-	/** 端末から選んだ画像のプレビューURLを解放する（vault画像の resource path は対象外） */
+	/**
+	 * プレビューに画像を出す。vault の画像も中身を読んで blob URL にする。
+	 * iPhone 版では getResourcePath の住所（capacitor://…）が、保存した直後の画像などで読めないことがあるため。
+	 */
+	private async showPreview(img: HTMLImageElement, image: SelectedImage): Promise<void> {
+		try {
+			const url = URL.createObjectURL(await this.readImageBlob(image));
+			// 読んでいる間にプレビューが作り直された・閉じられたときは、使わずに解放する
+			if (img.isConnected) img.src = url;
+			else URL.revokeObjectURL(url);
+		} catch (error) {
+			console.debug('[Post-To-Bluesky] Failed to read image for preview', error);
+			if (image.vaultFile && img.isConnected) img.src = this.app.vault.getResourcePath(image.vaultFile);
+		}
+	}
+
+	/** プレビュー用に作った blob URL を解放する */
 	private releasePreviewObjectUrls(): void {
 		try {
 			this.imagePreviewContainer?.querySelectorAll('img').forEach((el) => {
