@@ -628,6 +628,10 @@ Released under the 0BSD license.
 
 ## Changelog
 
+### v0.8.2
+
+- Fixed attached images from the vault not showing a preview on iPhone (for example, an image sent from the Oekaki plugin). The preview now reads the image the same way posting does
+
 ### v0.8.1
 
 - Re-released because the 0.8.0 release was published without the plugin files (main.js and others). Features are the same as 0.8.0
