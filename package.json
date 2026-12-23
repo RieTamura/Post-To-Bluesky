@@ -20,7 +20,7 @@
 		"esbuild": "^0.25.0",
 		"eslint": "^10.8.0",
 		"eslint-plugin-obsidianmd": "^0.4.1",
-		"obsidian": "^1.13.1",
+		"obsidian": "^1.16.0",
 		"tslib": "2.4.0",
 		"typescript": "^5.5.4"
 	}
