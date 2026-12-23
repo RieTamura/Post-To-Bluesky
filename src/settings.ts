@@ -148,7 +148,7 @@ export class BlueskySettingTab extends PluginSettingTab {
 					setting.addComponent((el) => new SecretComponent(this.app, el)
 						.setValue(this.plugin.settings.passwordSecretId)
 						.onChange(async (value) => {
-							this.plugin.settings.passwordSecretId = value;
+							this.plugin.settings.passwordSecretId = value ?? '';
 							await this.plugin.saveSettings();
 						}));
 				}
@@ -297,7 +297,7 @@ export class BlueskySettingTab extends PluginSettingTab {
 			.addComponent((el) => new SecretComponent(this.app, el)
 				.setValue(this.plugin.settings.passwordSecretId)
 				.onChange(async (value) => {
-					this.plugin.settings.passwordSecretId = value;
+					this.plugin.settings.passwordSecretId = value ?? '';
 					await this.plugin.saveSettings();
 				}));
 
